@@ -5,6 +5,9 @@
 <p class="eyebrow">PERSONAS DETRÁS DEL CONOCIMIENTO</p>
 <h1>Nuestra comunidad.</h1>
 <p class="muted">Conoce las trayectorias y publicaciones del catálogo.</p>
+@if(auth()->user()?->role === 'admin')
+    <a class="button secondary" href="{{ route('admin.researchers.create') }}">Crear perfil de investigador</a>
+@endif
 @if(request('department'))<p class="small">Departamento {{ request('department') }} · <a href="{{ route('researchers.index') }}">Ver todos</a></p>@endif
 <form action="{{ route('researchers.index') }}" class="directory-search">
 @if(request('department'))<input type="hidden" name="department" value="{{ request('department') }}">@endif

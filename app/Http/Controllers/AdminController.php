@@ -75,6 +75,40 @@ class AdminController extends Controller
         ]);
     }
 
+    public function createResearcher(): View
+    {
+        $this->admin();
+
+        return view('admin.researcher-create');
+    }
+
+    public function storeResearcher(Request $request): RedirectResponse
+    {
+        $this->admin();
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:500'],
+            'department' => ['nullable', 'string', 'max:250'],
+        ], [
+            'name.required' => 'Escribe el nombre público del investigador.',
+            'name.string' => 'El nombre público debe ser texto.',
+            'name.max' => 'El nombre público no puede superar los 500 caracteres.',
+            'department.string' => 'El departamento debe ser texto.',
+            'department.max' => 'El departamento no puede superar los 250 caracteres.',
+        ]);
+
+        $profile = DB::transaction(function () use ($request, $data) {
+            $actorId = $request->user()->id;
+            $this->lockManagedUser($actorId, $actorId);
+            $researcher = Researcher::create($data + ['original_name' => $data['name'], 'origin' => 'manual']);
+            Audit::record('researcher', $researcher->id, 'created', null, $researcher->toArray());
+
+            return $researcher;
+        });
+
+        return redirect()->route('admin.researchers.edit', $profile)
+            ->with('success', 'Perfil público creado. Puedes completar sus datos o vincularlo a una cuenta desde Usuarios.');
+    }
+
     public function editUserProfile(User $user): View|RedirectResponse
     {
         $this->admin();
@@ -170,12 +204,36 @@ class AdminController extends Controller
             'password' => ['exclude_if:login_method,google', 'required', 'confirmed', Password::min(12)->letters()->mixedCase()->numbers()],
             'role' => ['required', Rule::in(array_keys(self::USER_ROLES))],
             'researcher_id' => 'nullable|integer|exists:researchers,id',
+        ], [
+            'login_method.required' => 'Selecciona la forma de acceso de la nueva cuenta.',
+            'login_method.in' => 'Selecciona Solo Google o Contraseña temporal.',
+            'name.required' => 'Escribe el nombre si la cuenta usará una contraseña temporal.',
+            'name.string' => 'El nombre de la cuenta debe ser texto.',
+            'name.max' => 'El nombre de la cuenta no puede superar los 250 caracteres.',
+            'email.required' => 'Escribe el correo de la nueva cuenta.',
+            'email.email' => 'Escribe un correo electrónico válido.',
+            'email.max' => 'El correo no puede superar los 254 caracteres.',
+            'email.unique' => 'Ya existe una cuenta con ese correo. Búscala en Usuarios para cambiar su rol o vincular un perfil.',
+            'password.required' => 'Escribe una contraseña temporal para la nueva cuenta o elige Solo Google.',
+            'password.string' => 'La contraseña temporal debe ser texto.',
+            'password.confirmed' => 'Las dos contraseñas temporales no coinciden.',
+            'password.min' => 'La contraseña temporal debe tener al menos 12 caracteres.',
+            'password.password.mixed' => 'La contraseña temporal debe incluir mayúsculas y minúsculas.',
+            'password.password.letters' => 'La contraseña temporal debe incluir letras.',
+            'password.password.numbers' => 'La contraseña temporal debe incluir un número.',
+            'role.required' => 'Selecciona el rol de la nueva cuenta.',
+            'role.in' => 'Selecciona Investigador o Administrador.',
+            'researcher_id.integer' => 'Selecciona un perfil válido de la lista.',
+            'researcher_id.exists' => 'Ese perfil ya no está disponible. Selecciona otro.',
         ]);
         if ($googleOnly && ! in_array(Str::afterLast($d['email'], '@'), config('catalogue.domains'), true)) {
             throw ValidationException::withMessages(['email' => 'Para ingresar con Google, usa un correo de un dominio institucional permitido.']);
         }
         if ($d['role'] === 'admin' || ! empty($d['researcher_id'])) {
-            $r->validate(['current_password' => AdminConfirmation::passwordRules($r)]);
+            $r->validate(['current_password' => AdminConfirmation::passwordRules($r)], [
+                'current_password.required' => 'Escribe tu contraseña actual de administrador para autorizar el alta o la vinculación. No es una contraseña para la nueva cuenta.',
+                'current_password.current_password' => 'Tu contraseña actual de administrador no es correcta.',
+            ]);
         }
 
         $actorId = $r->user()->id;
@@ -190,10 +248,14 @@ class AdminController extends Controller
                 'must_change_password' => ! $googleOnly,
             ]);
             if (! empty($d['researcher_id'])) {
-                $p = Researcher::lockForUpdate()->findOrFail($d['researcher_id']);
-                abort_if($p->user_id, 409);
-                $p->update(['user_id' => $u->id]);
-                Audit::record('researcher', $p->id, 'admin_assignment', null, ['user_id' => $u->id]);
+                $profile = Researcher::lockForUpdate()->find($d['researcher_id']);
+                if (! $profile || $profile->user_id !== null) {
+                    throw ValidationException::withMessages([
+                        'researcher_id' => 'Ese perfil ya no está disponible. No se creó la cuenta.',
+                    ]);
+                }
+                $profile->update(['user_id' => $u->id]);
+                Audit::record('researcher', $profile->id, 'admin_assignment', null, ['user_id' => $u->id]);
             }
             Audit::record('user', $u->id, 'created', null, ['email' => $u->email, 'role' => $u->role, 'google_only' => $googleOnly]);
         });

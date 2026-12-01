@@ -83,6 +83,8 @@ Route::middleware(['auth', 'account.ready'])->group(function () {
     Route::get('/admin/lineas/{line}/editar', [ResearchLineController::class, 'edit'])->name('admin.lines.edit');
     Route::post('/admin/lineas/{line}', [ResearchLineController::class, 'save'])->name('admin.lines.update');
     Route::delete('/admin/lineas/{line}', [ResearchLineController::class, 'destroy'])->name('admin.lines.destroy');
+    Route::get('/admin/investigadores/nuevo', [AdminController::class, 'createResearcher'])->name('admin.researchers.create');
+    Route::post('/admin/investigadores', [AdminController::class, 'storeResearcher'])->middleware('throttle:20,1')->name('admin.researchers.store');
     Route::get('/admin/investigadores/{researcher}/editar', [AccountController::class, 'editResearcher'])->name('admin.researchers.edit');
     Route::post('/admin/investigadores/{researcher}/editar', [AccountController::class, 'updateResearcher'])->middleware('throttle:20,1')->name('admin.researchers.update');
     Route::get('/admin/investigadores/{researcher}/correos', [AccountController::class, 'editPublicEmails'])->name('admin.researchers.emails');

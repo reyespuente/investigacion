@@ -32,6 +32,39 @@ class AdminUserManagementTest extends TestCase
         $this->get(route('admin.researchers.edit', $researcher))->assertOk()->assertSee('Editar perfil de Ana Pérez');
     }
 
+    public function test_admin_can_create_a_public_researcher_profile_without_creating_or_linking_an_account(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->get(route('admin.users.index'))->assertOk()->assertSee(route('admin.researchers.create'));
+        $this->get(route('admin.researchers.create'))->assertOk()->assertSee('Crear perfil de investigador');
+        $this->from(route('admin.researchers.create'))->post(route('admin.researchers.store'))
+            ->assertSessionHasErrors(['name' => 'Escribe el nombre público del investigador.']);
+        $response = $this->post(route('admin.researchers.store'), [
+            'name' => 'Ana Pérez', 'department' => 'Sistemas', 'user_id' => $admin->id, 'legacy_id' => 10001,
+        ]);
+
+        $profile = Researcher::sole();
+        $response->assertRedirect(route('admin.researchers.edit', $profile));
+        $this->assertSame('Ana Pérez', $profile->original_name);
+        $this->assertSame('manual', $profile->origin);
+        $this->assertNull($profile->user_id);
+        $this->assertNull($profile->legacy_id);
+        $this->assertDatabaseCount('users', 1);
+        $this->assertDatabaseHas('audit_events', [
+            'user_id' => $admin->id, 'entity' => 'researcher', 'entity_id' => $profile->id, 'action' => 'created',
+        ]);
+        auth()->logout();
+        $this->get(route('researchers.show', $profile))->assertOk()->assertSee('Ana Pérez')->assertSee('Sistemas');
+    }
+
+    public function test_regular_accounts_cannot_create_public_researcher_profiles(): void
+    {
+        $this->actingAs(User::factory()->create())->get(route('admin.researchers.create'))->assertForbidden();
+        $this->post(route('admin.researchers.store'), ['name' => 'Ana Pérez'])->assertForbidden();
+        $this->assertDatabaseCount('researchers', 0);
+    }
+
     public function test_admin_can_link_a_free_profile_to_an_existing_account_without_using_the_claim_roster(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

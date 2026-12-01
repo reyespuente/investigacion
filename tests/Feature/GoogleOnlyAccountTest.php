@@ -36,7 +36,9 @@ class GoogleOnlyAccountTest extends TestCase
         $data = ['email' => strtoupper($email), 'role' => 'admin', 'login_method' => 'google'];
 
         $this->actingAs($admin)->get(route('admin.users.index'))->assertOk()->assertSee('Solo Google');
-        $this->post(route('admin.users'), $data)->assertSessionHasErrors('current_password');
+        $this->post(route('admin.users'), $data)->assertSessionHasErrors([
+            'current_password' => 'Escribe tu contraseña actual de administrador para autorizar el alta o la vinculación. No es una contraseña para la nueva cuenta.',
+        ]);
         $this->post(route('admin.users'), [...$data, 'email' => 'directora@staff.example.edu.example.org', 'current_password' => 'password'])
             ->assertSessionHasErrors('email');
         $this->post(route('admin.users'), $data + ['current_password' => 'password'])->assertSessionHas('success');
@@ -127,5 +129,17 @@ class GoogleOnlyAccountTest extends TestCase
         $account = User::where('email', 'local@example.org')->firstOrFail();
         $this->assertFalse($account->google_only);
         $this->assertTrue($account->must_change_password);
+    }
+
+    public function test_account_creation_explains_missing_fields_and_weak_temporary_passwords_in_spanish(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)->from(route('admin.users.index'))->post(route('admin.users'), ['login_method' => 'google'])
+            ->assertSessionHasErrors(['email' => 'Escribe el correo de la nueva cuenta.', 'role' => 'Selecciona el rol de la nueva cuenta.']);
+        $this->post(route('admin.users'), [
+            'name' => 'Cuenta de prueba', 'email' => 'local@example.org', 'role' => 'member', 'login_method' => 'password',
+            'password' => 'muycorta', 'password_confirmation' => 'muycorta',
+        ])->assertSessionHasErrors(['password' => 'La contraseña temporal debe tener al menos 12 caracteres.']);
+        $this->assertDatabaseCount('users', 1);
     }
 }

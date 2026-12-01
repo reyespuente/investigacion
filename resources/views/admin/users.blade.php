@@ -1,7 +1,10 @@
 @extends('layouts.app')
 @section('title','Usuarios')
 @section('content')
-<div class="workspace-heading"><div><p class="eyebrow">ACCESO Y PERFILES</p><h1>Usuarios</h1><p class="muted">Cuentas del portal y asignación de perfiles.</p></div><a class="button" href="#crear-usuario">Crear usuario</a></div>
+<div class="workspace-heading"><div><p class="eyebrow">ACCESO Y PERFILES</p><h1>Usuarios</h1><p class="muted">Cuentas del portal y asignación de perfiles.</p></div><div class="button-row">
+    <a class="button secondary" href="{{ route('admin.researchers.create') }}">Crear perfil de investigador</a>
+    <a class="button" href="#crear-usuario">Crear usuario</a>
+</div></div>
 <div class="table-scroll"><table><thead><tr><th>Nombre</th><th>Correo privado</th><th>Perfil público</th><th>Rol</th><th>Acceso</th></tr></thead><tbody>
 @foreach($users as $user)
     <tr>
@@ -68,8 +71,11 @@
             @include('partials.field', ['name' => 'password', 'label' => 'Contraseña temporal de la nueva cuenta', 'type' => 'password', 'autocomplete' => 'new-password'])
             @include('partials.field', ['name' => 'password_confirmation', 'label' => 'Repetir contraseña temporal', 'type' => 'password', 'autocomplete' => 'new-password'])
         </details>
-        <p class="small muted">Confirma tu identidad si vas a dar de alta un administrador o a vincular un perfil al crear la cuenta.</p>
-        @include('admin.confirmation', ['confirmFor' => 'usuarios', 'confirmationRequired' => false])
+        <fieldset>
+            <legend>Confirmación del administrador</legend>
+            <p class="small muted">Se requiere al dar de alta otro administrador o vincular un perfil. Esta confirmación es tuya, no de la nueva cuenta.</p>
+            @include('admin.confirmation', ['confirmFor' => 'usuarios', 'confirmationRequired' => false])
+        </fieldset>
         <button class="button">Crear usuario</button>
     </form>
 </section>
