@@ -40,15 +40,16 @@ Route::middleware('guest')->group(function () {
     Route::get('/entrar', [AuthController::class, 'login'])->name('login');
     Route::post('/entrar', [AuthController::class, 'authenticate'])->middleware(['throttle:5,1', 'turnstile:login']);
     Route::get('/auth/google', [AuthController::class, 'google'])->middleware('throttle:10,1')->name('auth.google');
-    Route::get('/auth/google/callback', [AuthController::class, 'callback'])->name('auth.google.callback');
     Route::get('/olvide-contrasena', [AuthController::class, 'forgot'])->name('password.request');
     Route::post('/olvide-contrasena', [AuthController::class, 'sendReset'])->middleware(['throttle:3,1', 'turnstile:reset'])->name('password.email');
     Route::get('/restablecer/{token}', [AuthController::class, 'reset'])->name('password.reset');
     Route::post('/restablecer', [AuthController::class, 'storeReset'])->middleware(['throttle:5,1', 'turnstile:reset'])->name('password.store');
 });
+Route::get('/auth/google/callback', [AuthController::class, 'callback'])->name('auth.google.callback');
 Route::middleware(['auth', 'account.ready'])->group(function () {
     Route::post('/salir', [AuthController::class, 'logout'])->name('logout');
     Route::get('/cuenta', [AccountController::class, 'index'])->name('account');
+    Route::get('/cuenta/confirmar-google', [AuthController::class, 'confirmGoogle'])->middleware('throttle:10,1')->name('auth.google.confirm');
     Route::get('/cuenta/contrasena', [AuthController::class, 'change'])->name('password.change');
     Route::post('/cuenta/contrasena', [AuthController::class, 'update'])->middleware('throttle:5,1')->name('password.update');
     Route::post('/investigadores/{researcher}/reclamar', [AccountController::class, 'claim'])->middleware('throttle:5,1')->name('researchers.claim');
@@ -89,6 +90,9 @@ Route::middleware(['auth', 'account.ready'])->group(function () {
     Route::get('/cuenta/publicaciones/{publication}/revisar', [AccountController::class, 'review'])->name('account.review');
     Route::post('/admin/usuarios', [AdminController::class, 'createUser'])->name('admin.users');
     Route::post('/admin/usuarios/{user}/acceso', [AdminController::class, 'toggleUser'])->name('admin.user.toggle');
+    Route::patch('/admin/usuarios/{user}/rol', [AdminController::class, 'updateUserRole'])->middleware('throttle:10,1')->name('admin.user.role');
+    Route::get('/admin/usuarios/{user}/perfil', [AdminController::class, 'editUserProfile'])->name('admin.user.profile.edit');
+    Route::patch('/admin/usuarios/{user}/perfil', [AdminController::class, 'assignUserProfile'])->middleware('throttle:10,1')->name('admin.user.profile.assign');
     Route::get('/admin/historial', [AdminController::class, 'history'])->name('admin.history');
 });
 

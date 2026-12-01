@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AdminConfirmation;
 use App\Services\Audit;
 use App\Services\InstallationStatus;
 use App\Services\RuntimeConfiguration;
@@ -38,7 +39,7 @@ class SystemSettingsController extends Controller
     {
         $this->administrator();
         $d = $r->validate([
-            'current_password' => 'required|current_password', 'app_url' => 'required|url:http,https|max:2048', 'domains' => 'required|string|max:2000', 'privacy_url' => 'nullable|url:https|max:2048', 'privacy_contact' => 'nullable|email|max:254',
+            'current_password' => AdminConfirmation::passwordRules($r), 'app_url' => 'required|url:http,https|max:2048', 'domains' => 'required|string|max:2000', 'privacy_url' => 'nullable|url:https|max:2048', 'privacy_contact' => 'nullable|email|max:254',
             'mail_mode' => 'required|in:smtp,sendmail,log', 'mail_host' => 'nullable|string|max:250', 'mail_port' => 'nullable|integer|between:1,65535', 'mail_scheme' => 'required|in:smtp,smtps', 'mail_username' => 'nullable|string|max:500', 'mail_password' => 'nullable|string|max:2000', 'mail_from_address' => 'required|email|max:254', 'mail_from_name' => 'required|string|max:250',
             'storage_mode' => 'required|in:local,s3', 's3_endpoint' => 'nullable|url:https|max:2048', 's3_region' => 'nullable|string|max:100', 's3_bucket' => ['nullable', 'string', 'max:63', 'regex:/^[a-z0-9][a-z0-9.\-]*[a-z0-9]$/'], 's3_key' => 'nullable|string|max:500', 's3_secret' => 'nullable|string|max:2000', 's3_use_path_style_endpoint' => 'nullable|boolean',
             'google_client_id' => 'nullable|string|max:500', 'google_client_secret' => 'nullable|string|max:2000', 'turnstile_enabled' => 'nullable|boolean', 'turnstile_site_key' => 'nullable|string|max:500', 'turnstile_secret_key' => 'nullable|string|max:2000', 'turnstile_hostname' => 'nullable|string|max:253',
@@ -100,7 +101,7 @@ class SystemSettingsController extends Controller
     public function testMail(Request $r)
     {
         $this->administrator();
-        $r->validate(['current_password' => 'required|current_password']);
+        $r->validate(['current_password' => AdminConfirmation::passwordRules($r)]);
         abort_if(config('mail.default') === 'log', 422, 'El modo de registro no entrega correos. Elige SMTP o el servicio local para comprobar la entrega.');
         try {
             Mail::send('emails.notification', ['heading' => 'Prueba de correo del repositorio', 'bodyText' => 'Esta es una comprobación solicitada desde tu panel de administración.', 'action' => 'Abrir el repositorio', 'url' => config('app.url'), 'note' => 'La recepción de este mensaje confirma que el transporte configurado pudo entregar a tu cuenta.'], fn ($m) => $m->to($r->user()->email)->subject('Prueba de correo · '.config('catalogue.portal_name')));
@@ -114,7 +115,7 @@ class SystemSettingsController extends Controller
     public function testStorage(Request $r)
     {
         $this->administrator();
-        $r->validate(['current_password' => 'required|current_password']);
+        $r->validate(['current_password' => AdminConfirmation::passwordRules($r)]);
         $key = 'repository/connection-tests/'.Str::uuid().'.txt';
         try {
             Storage::put($key, 'Repository connectivity check');
@@ -128,8 +129,8 @@ class SystemSettingsController extends Controller
                 Storage::delete($key);
             } catch (\Throwable) {
             }
-        }Audit::record('site_settings',0,'storage_test');
+        }Audit::record('site_settings', 0, 'storage_test');
 
-        return back()->with('success','Escritura y lectura correctas. Se retiró el objeto temporal exclusivo de comprobación.');
+        return back()->with('success', 'Escritura y lectura correctas. Se retiró el objeto temporal exclusivo de comprobación.');
     }
 }

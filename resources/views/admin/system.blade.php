@@ -45,17 +45,17 @@
 @include('partials.field',['name'=>'turnstile_hostname','label'=>'Hostname permitido','value'=>$settings['turnstile_hostname'],'help'=>'Sin protocolo ni ruta, por ejemplo investigacion.institucion.edu.mx.'])
 </section>
 <section class="system-section"><h2>Confirmar cambios</h2>
-@include('partials.field',['name'=>'current_password','label'=>'Tu contraseña actual de administrador','type'=>'password','required'=>true,'autocomplete'=>'current-password'])
+@include('admin.confirmation', ['confirmFor' => 'sistema'])
 <button class="button" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> Guardar configuración</button></section>
 </form>
 <section class="article-section"><h2>Comprobar conexiones guardadas</h2><p class="muted small">Guarda primero los cambios. La prueba de correo se dirige únicamente a tu propia cuenta de administrador. La de almacenamiento crea y retira un objeto temporal exclusivo.</p><div class="form-grid">
 <form method="post" action="{{ route('admin.system.mail') }}" class="form-panel">
 @csrf
-@include('partials.field',['name'=>'current_password','label'=>'Contraseña actual','type'=>'password','required'=>true,'autocomplete'=>'current-password'])
+@include('admin.confirmation', ['confirmFor' => 'sistema'])
 <button class="button secondary">Enviar correo de prueba a mi cuenta</button></form>
 <form method="post" action="{{ route('admin.system.storage') }}" class="form-panel">
 @csrf
-@include('partials.field',['name'=>'current_password','label'=>'Contraseña actual','type'=>'password','required'=>true,'autocomplete'=>'current-password'])
+@include('admin.confirmation', ['confirmFor' => 'sistema'])
 <button class="button secondary">Probar almacenamiento activo</button></form>
 </div></section>
 @endsection

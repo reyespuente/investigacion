@@ -11,11 +11,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'google_id', 'role', 'must_change_password', 'active', 'email_verified_at'])]
+#[Fillable(['name', 'email', 'password', 'google_id', 'google_only', 'role', 'must_change_password', 'active', 'email_verified_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
-    protected $attributes = ['active' => true, 'role' => 'member', 'must_change_password' => false];
+    protected $attributes = ['active' => true, 'role' => 'member', 'must_change_password' => false, 'google_only' => false];
 
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -30,13 +30,18 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            'must_change_password' => 'boolean', 'active' => 'boolean',
+            'must_change_password' => 'boolean', 'active' => 'boolean', 'google_only' => 'boolean',
         ];
     }
 
     public function researcher()
     {
         return $this->hasOne(Researcher::class);
+    }
+
+    public function isPrimaryAdministrator(): bool
+    {
+        return strcasecmp($this->email, (string) config('catalogue.admin_email')) === 0;
     }
 
     public function sendPasswordResetNotification($token)
