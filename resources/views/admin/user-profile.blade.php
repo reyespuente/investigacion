@@ -13,6 +13,7 @@
         @csrf
         @method('PATCH')
         <p>Selecciona el perfil público que corresponde a esta cuenta. El titular de la cuenta podrá administrarlo.</p>
+        @include('admin.confirmation', ['confirmFor' => 'perfil', 'confirmUser' => $user->id])
         <label class="field"><span>Perfil de investigador</span>
             <select name="researcher_id" required>
                 <option value="">Selecciona un perfil</option>
@@ -22,7 +23,6 @@
             </select>
         </label>
         <p class="small muted">Si el correo de la cuenta es institucional, el perfil puede mostrarlo como contacto público cuando no tenga otro correo público configurado.</p>
-        @include('admin.confirmation', ['confirmFor' => 'perfil', 'confirmUser' => $user->id])
         <button class="button">Vincular perfil</button>
     </form>
 @endif

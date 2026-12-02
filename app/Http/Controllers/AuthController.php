@@ -34,7 +34,9 @@ class AuthController extends Controller
         $d['google_only'] = false;
         if (! Auth::attempt($d, $r->boolean('remember'))) {
             return back()->withErrors(['email' => 'No fue posible iniciar sesión con esos datos.'])->onlyInput('email');
-        }$r->session()->regenerate();
+        }
+        $r->session()->forget(['admin_google_sign_in', 'admin_google_confirmed', 'admin_google_pending']);
+        $r->session()->regenerate();
 
         return redirect()->intended(route('account'));
     }
@@ -62,6 +64,7 @@ class AuthController extends Controller
         Auth::login($u);
         $r->session()->forget(['admin_google_confirmed', 'admin_google_pending']);
         $r->session()->regenerate();
+        AdminConfirmation::recordGoogleSignIn($r);
 
         if ($profileId = $r->session()->pull('researcher_claim')) {
             $r->session()->forget('url.intended');
@@ -76,7 +79,7 @@ class AuthController extends Controller
     public function confirmGoogle(Request $request): RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user->role === 'admin' && $user->google_only && $user->google_id, 403);
+        abort_unless($user->role === 'admin' && AdminConfirmation::usesGoogle($request), 403);
         abort_unless(config('services.google.client_id') && config('services.google.client_secret'), 503, 'El acceso institucional todavía no está disponible.');
         $data = $request->validate(['volver' => 'required|in:usuarios,perfil,sistema', 'usuario' => 'required_if:volver,perfil|nullable|integer|min:1']);
         $returnTo = match ($data['volver']) {
@@ -99,7 +102,7 @@ class AuthController extends Controller
             return redirect()->route('account');
         }
         $elapsed = now()->timestamp - $pending['at'];
-        abort_unless($user->role === 'admin' && $user->active && ! $user->must_change_password && $user->google_only
+        abort_unless($user->role === 'admin' && $user->active && ! $user->must_change_password && AdminConfirmation::usesGoogle($request)
             && $pending['user_id'] === $user->id && $elapsed >= 0 && $elapsed < 600, 403);
         try {
             $identity = Socialite::driver('google')->user();

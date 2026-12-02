@@ -1,4 +1,4 @@
-@if(auth()->user()->google_only)
+@if(\App\Services\AdminConfirmation::usesGoogle(request()))
     @if(\App\Services\AdminConfirmation::googleIsConfirmed(request()))
         <p class="small muted">Identidad confirmada con Google.</p>
     @else

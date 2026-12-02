@@ -131,6 +131,36 @@ class GoogleOnlyAccountTest extends TestCase
         $this->assertTrue($account->must_change_password);
     }
 
+    public function test_profile_assignment_uses_the_current_sign_in_method_for_an_admin_with_both_options(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'email' => 'directora@staff.example.edu', 'google_id' => 'verified-admin']);
+        $account = User::factory()->create();
+        $otherAccount = User::factory()->create();
+        $profile = Researcher::create(['name' => 'Ana Pérez', 'original_name' => 'Ana Pérez']);
+        $otherProfile = Researcher::create(['name' => 'Laura Pérez', 'original_name' => 'Laura Pérez']);
+        $editUrl = route('admin.user.profile.edit', $account);
+        $assignUrl = route('admin.user.profile.assign', $account);
+        $confirmUrl = route('auth.google.confirm', ['volver' => 'perfil', 'usuario' => $account->id]);
+        Socialite::fake('google', GoogleUser::fake(['email' => $admin->email, 'id' => $admin->google_id, 'email_verified' => true]));
+
+        $this->get(route('auth.google.callback'))->assertRedirect(route('account'))->assertSessionMissing('admin_google_confirmed');
+        $this->assertAuthenticatedAs($admin);
+        $this->get($editUrl)->assertOk()->assertSee($confirmUrl)->assertDontSee('name="current_password"', false);
+        $this->patch($assignUrl, ['researcher_id' => $profile->id])->assertSessionHasErrors('google_confirmation');
+        $this->get($confirmUrl)->assertRedirect();
+        $this->get(route('auth.google.callback'))->assertRedirect($editUrl);
+        $this->patch($assignUrl, ['researcher_id' => $profile->id])->assertRedirect(route('admin.researchers.edit', $profile));
+        $this->assertSame($account->id, $profile->fresh()->user_id);
+
+        $this->post(route('logout'));
+        $this->post(route('login'), ['email' => $admin->email, 'password' => 'password'])->assertRedirect(route('account'));
+        $this->get(route('admin.user.profile.edit', $otherAccount))->assertOk()->assertSee('name="current_password"', false);
+        $this->get(route('auth.google.confirm', ['volver' => 'perfil', 'usuario' => $otherAccount->id]))->assertForbidden();
+        $this->patch(route('admin.user.profile.assign', $otherAccount), ['researcher_id' => $otherProfile->id])
+            ->assertSessionHasErrors('current_password');
+        $this->assertNull($otherProfile->fresh()->user_id);
+    }
+
     public function test_account_creation_explains_missing_fields_and_weak_temporary_passwords_in_spanish(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

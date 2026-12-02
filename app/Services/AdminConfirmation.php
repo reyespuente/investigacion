@@ -9,6 +9,30 @@ class AdminConfirmation
 {
     private const VALID_SECONDS = 300;
 
+    public static function recordGoogleSignIn(Request $request): void
+    {
+        $request->session()->put('admin_google_sign_in', [
+            'user_id' => $request->user()->id,
+            'google_id' => $request->user()->google_id,
+        ]);
+    }
+
+    public static function usesGoogle(Request $request): bool
+    {
+        $user = $request->user();
+        if (! $user?->google_id) {
+            return false;
+        }
+        if ($user->google_only) {
+            return true;
+        }
+
+        $signIn = $request->session()->get('admin_google_sign_in');
+
+        return is_array($signIn) && ($signIn['user_id'] ?? null) === $user->id
+            && ($signIn['google_id'] ?? null) === $user->google_id;
+    }
+
     public static function recordGoogleConfirmation(Request $request): void
     {
         $request->session()->put('admin_google_confirmed', [
@@ -22,7 +46,7 @@ class AdminConfirmation
     {
         $user = $request->user();
         $confirmation = $request->session()->get('admin_google_confirmed');
-        if (! $user?->google_only || ! $user->google_id || ! is_array($confirmation)
+        if (! self::usesGoogle($request) || ! is_array($confirmation)
             || ($confirmation['user_id'] ?? null) !== $user->id || ($confirmation['google_id'] ?? null) !== $user->google_id
             || ! is_int($confirmation['at'] ?? null)) {
             return false;
@@ -35,7 +59,7 @@ class AdminConfirmation
     /** @return list<string> */
     public static function passwordRules(Request $request): array
     {
-        if (! $request->user()->google_only) {
+        if (! self::usesGoogle($request)) {
             return ['required', 'current_password'];
         }
         if (! self::googleIsConfirmed($request)) {
